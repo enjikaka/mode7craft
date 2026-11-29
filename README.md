@@ -11,7 +11,7 @@ wasm-opt hämtas från /tmp/bn/node_modules/.bin (npm i binaryen) om den finns; 
 
 ## Kontroller
 - Mus/WASD: titta/gå. E (eller klick på berättartext): interagera / hoppa fram i texten. Vänsterklick: gräv, hugg, brottas.
-- Brottning: A/D eller musen i sidled håller balansen; högerklick/Shift = ta i av all kraft (fas 2); vänsterklick reser dig från knä.
+- Brottning: A/D eller musen i sidled håller balansen; högerklick/Shift = ta i av all kraft (fas 2); på knä: vänsterklick, E eller mellanslag (touch ●, handkontroll A) reser dig; annars reser han sig själv efter ~4 s.
 - Klättring: håll W. M: ljud av/på (stoppar även uppläsningen). T: uppläsning på/av (även i Inställningar, sparas).
 - Uppläsning: Web Speech API med bästa svenska röst (Alva/Klara på Apple, Google svenska i Chrome). Saknas svensk röst visas bara texten. Touch: knappar E / slag / KRAFT. Gamepad: A = E, RT = slag, LT = kraft.
 

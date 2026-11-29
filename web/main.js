@@ -379,15 +379,19 @@ const wasmP = WebAssembly.instantiateStreaming(fetch('g.wasm'), { env: { msin: M
   addEventListener('blur', () => keys.clear());
   const look = (dx, dy) => { if (gLook(dx)) return; yaw -= dx; pitch = Math.min(VIEWS[view].hi, Math.max(VIEWS[view].lo, pitch + dy)); };
   const locked = () => document.pointerLockElement === cv;
-  cv.addEventListener('contextmenu', (e) => e.preventDefault());
-  cv.addEventListener('mousedown', (e) => {
+  addEventListener('contextmenu', (e) => { if (!e.target.closest?.('#s,#g')) e.preventDefault(); });
+  // window-level so a click counts in every pointer-lock state and whatever HUD element is under the cursor;
+  // UI (settings, gear, start/end screen, touch buttons) keeps its own clicks
+  addEventListener('mousedown', (e) => {
+    if (e.target.closest?.('#s,#g,#st,#t')) return;
     setMode('kb');
     if (!locked()) cv.requestPointerLock?.()?.catch?.(() => {});
-    gKey(e.button === 2 ? 'Mouse2' : 'Mouse0');
+    if (e.button === 0 || e.button === 2) gKey(e.button === 2 ? 'Mouse2' : 'Mouse0');
     if (e.button === 2) keys.add('Mouse2');
   });
   addEventListener('mouseup', (e) => { if (e.button === 2) keys.delete('Mouse2'); });
-  addEventListener('mousemove', (e) => { if (locked()) look(e.movementX * 0.004, e.movementY * 0.003); });
+  addEventListener('mousemove', (e) => { if (locked()) look(e.movementX * 0.004, e.movementY * 0.003); else gLook(e.movementX * 0.004); });
+  document.addEventListener('pointerlockchange', () => { if (!locked()) keys.delete('Mouse2'); });
 
   // ---------- touch ----------
   const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, looks = new Map();

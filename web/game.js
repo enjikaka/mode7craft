@@ -107,7 +107,7 @@
     }
     if (ph === 'fight') {
       G.ka = npc(2, BX - 0.5, BY + 1.8, 1, 0, -1); place(BX - 0.5, BY + 0.6, 1); yaw = Math.PI / 2; pitch = -0.05; G.lock = 1;
-      G.bal = 0; G.pt = 0; G.win = 0; G.stage = 1; G.knee = 0; G.push = 0; G.mx = 0; G.fear = Math.min(100, G.fear + 35); G.heap = 1;
+      G.bal = 0; G.pt = 0; G.win = 0; G.stage = 1; G.knee = 0; G.kneeT = 0; G.riseQ = 0; G.falls = 0; G.grace = 1; G.push = 0; G.mx = 0; G.fear = Math.min(100, G.fear + 35); G.heap = 1;
       growl(); thud(0.8); fd.style.transition = 'none'; fadeTo(0.85); setTimeout(() => { fd.style.transition = ''; fadeTo(0); }, 60);
       say([['', 'Grettir tog allt godset och bar det till repet. Men n\u00e4r han gick ut\u00e5t genom h\u00f6gen grep n\u00e5gon tag i honom h\u00e5rt. D\u00e5 sl\u00e4ppte han godset och gick emot honom.', 1],
         ['', 'H\u00f6gbon gick p\u00e5 med kraft, och allt som kom i v\u00e4gen slets upp. Grettir vek undan l\u00e4nge.', 1]]);
@@ -117,7 +117,7 @@
       G.ka.k = 2 | 16; G.ka.p[2] = 1; G.ka.sw = 0; G.lock = 1; G.cdz = 0; tip(''); yaw = Math.PI / 2; pitch = 0.62; thud(1); noise(150, 1.2, 0.6);
       for (let i = 0; i < 8; i++) parts.push({ p: [G.ka.p[0], G.ka.p[1] + 0.6, 1.2], v: [(Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, Math.random() * 3 + 1], life: 0.7 }); partId = 2;
       say([['', 'S\u00e5 slutade det att h\u00f6gbon f\u00f6ll bakl\u00e4nges, och det blev ett v\u00e4ldigt brak av det.', 1], ['', 'D\u00e5 sprang Au\u00f0unn fr\u00e5n repet och trodde att Grettir var d\u00f6d.', 1]],
-        () => { G.au = null; G.cut = 1; });
+        () => { G.au = null; G.cut = 1; G.cutAt = G.t; });
     }
     if (ph === 'out') { G.lock = 0; tip('G\u00e5 till repet med godset.'); }
     if (ph === 'climb') { G.lock = 1; place(G.rope[0], G.rope[1] - 0.35, st[2]); tip('H\u00e5ll W (eller pinnen fram\u00e5t): kl\u00e4ttra upp f\u00f6r repet med h\u00e4nderna.'); }
@@ -157,6 +157,7 @@
     if (c === 'KeyT') { ttsSet(!tts.on); syncPanel(); return; }
     if (G.ph === 'title' || G.done) return;
     const act0 = c === 'Mouse0' || c === 'Space', e = c === 'KeyE' || c === 'Enter';
+    if (G.ph === 'fight' && (act0 || e)) { if (G.knee > 0 || act0) { mash(); return; } }
     if (G.cur && (e || (act0 && G.lock && G.ph !== 'fight'))) { nextLine(); return; }
     if (G.ph === 'night' && e && G.near && !G.talked) {
       G.talked = 1; tip('');
@@ -183,13 +184,13 @@
       }
       return;
     }
-    if (G.ph === 'behead' && G.cut === 1 && act0) {
+    if (G.ph === 'behead' && G.cut === 1 && (act0 || e) && G.t - (G.cutAt || 0) > 0.6) {
       G.cut = 2; fd.style.transition = 'none'; fadeTo(1); noise(900, 0.5, 0.8, 'bandpass'); thud(0.9);
       setTimeout(() => { fd.style.transition = 'opacity 1.6s'; fadeTo(0); G.ka.k |= 8; }, 700);
-      say([['', 'Grettir drog nu sv\u00e4rdet J\u00f6kulsnautr och h\u00f6gg h\u00f6gbon i halsen s\u00e5 att huvudet gick av.', 1]], () => { G.cut = 3; });
+      say([['', 'Grettir drog nu sv\u00e4rdet J\u00f6kulsnautr och h\u00f6gg h\u00f6gbon i halsen s\u00e5 att huvudet gick av.', 1]], () => { G.cut = 3; G.cutAt = G.t; });
       return;
     }
-    if (G.ph === 'behead' && G.cut === 3 && e) {
+    if (G.ph === 'behead' && G.cut === 3 && (e || act0) && G.t - (G.cutAt || 0) > 0.6) {
       G.cut = 4; G.ka.k |= 32; G.fear = Math.max(G.fmin, G.fear - 30); thud(0.3);
       say([['', 'Han satte det vid hans l\u00e5r.', 1]], () => go('out'));
       return;
@@ -285,11 +286,19 @@
   };
   // wrestling (kap. 18): stage 1 Grettir gives way for a long time, stage 2 he spares himself no longer
   const fight = (dt) => {
-    const K = G.ka, inp = ((keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x) * dt * 2.4 + G.mx * 2.2; G.mx = 0;
-    if ((G.pt -= dt) <= 0) { G.push = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * (G.stage === 1 ? 0.6 : 0.9)); G.pt = 0.8 + Math.random() * 1.2; }
-    G.bal += G.push * dt * 0.9 + inp; G.bal *= 1 - dt * 0.15;
-    if (G.knee > 0) { G.knee -= dt; G.cdz = -0.7; if (G.knee <= 0) { G.cdz = 0; G.bal = 0; } }
-    else if (Math.abs(G.bal) > 1) { G.knee = 1.6; G.fear = Math.min(100, G.fear + 8); thud(0.6); tip('Grettir f\u00f6ll p\u00e5 kn\u00e4. Tryck v\u00e4nsterklick f\u00f6r att resa dig.'); }
+    // mouse sideways is clamped per frame so a twitch of a real mouse cannot throw him over by itself
+    const K = G.ka, inp = ((keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x) * dt * 2.4 + Math.max(-0.2, Math.min(0.2, G.mx * 1.2)); G.mx = 0;
+    G.grace -= dt;
+    if (G.knee > 0) {
+      // on his knee: balance is frozen; he gets up on a press (after a short beat) or by himself after 4 s
+      G.cdz = -0.7; G.kneeT += dt; prE.textContent = riseTxt();
+      if (G.kneeT >= 4 || (G.riseQ && G.kneeT >= 0.35)) rise();
+    } else {
+      if ((G.pt -= dt) <= 0) { G.push = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * (G.stage === 1 ? 0.6 : 0.9)) / (1 + 0.15 * G.falls); G.pt = 0.8 + Math.random() * 1.2; }
+      G.bal += G.push * dt * 0.9 * (G.grace > 0 ? 0.3 : 1) + inp; G.bal *= 1 - dt * 0.15;
+      if (Math.abs(G.bal) > 1 && G.grace <= 0) { G.knee = 1; G.kneeT = 0; G.riseQ = 0; G.falls++; G.fear = Math.min(100, G.fear + 8); thud(0.6); prE.textContent = riseTxt(); }
+      else if (Math.abs(G.bal) > 1) G.bal = Math.sign(G.bal);
+    }
     K.w += dt * 5; K.sw = 1; K.p[2] = 1 - (G.kk > 0 ? 0.35 : 0); G.kk -= dt;
     if (G.stage === 1) {
       const y = BY + 0.6 - Math.min(1, G.t / 16) * 1.85; st[1] = y; K.p[1] = y + 1.2;
@@ -301,6 +310,7 @@
     } else {
       const strong = keys.has('Mouse2') || keys.has('ShiftLeft') || keys.has('ShiftRight') || G.auto;
       if (G.knee <= 0 && strong && Math.abs(G.bal) < 0.65) G.win += dt * 0.07; else G.win = Math.max(0, G.win - dt * 0.012);
+      if (G.t > 40 && G.knee <= 0) G.win += dt * 0.03;   // never endless: in the long run Grettir's strength wins out
       if (G.win > 0.34 && once('kk')) { G.kk = 1.2; thud(0.5); say([['', 'De ryckte och slet d\u00e4r l\u00e4nge, och \u00e4n f\u00f6ll den ene, \u00e4n den andre p\u00e5 kn\u00e4.', 1]]); }
       if (G.win > 0.7 && once('kk2')) { G.kk = 1; thud(0.5); }
       if (G.win >= 1) { G.cdz = 0; go('behead'); return; }
@@ -312,7 +322,10 @@
     hud.style.display = 'block';
   };
   // a mash (left click / space) helps: during a fall to the knee it gets him up sooner, in stage 2 it adds a little
-  const mash = () => { if (G.ph !== 'fight') return; if (G.knee > 0) G.knee -= 0.35; else if (G.stage === 2) G.win += 0.02; noise(300, 0.08, 0.2); };
+  const riseTxt = () => mode === 'touch' ? 'Grettir f\u00f6ll p\u00e5 kn\u00e4 \u2013 tryck \u25cf f\u00f6r att resa dig' : 'Grettir f\u00f6ll p\u00e5 kn\u00e4 \u2013 v\u00e4nsterklick, E eller mellanslag (handkontroll: A) f\u00f6r att resa dig';
+  const rise = () => { G.knee = 0; G.kneeT = 0; G.riseQ = 0; G.cdz = 0; G.bal = 0; G.push = 0; G.pt = 0.6; G.grace = 1.5; prE.textContent = ''; thud(0.3); };
+  // fight presses (left click, Space, E, touch \u25cf, pad A/RT): on the knee they get him up, standing they add a little in stage 2
+  const mash = () => { if (G.ph !== 'fight') return; if (G.knee > 0) G.riseQ = 1; else if (G.stage === 2) G.win += 0.02; noise(300, 0.08, 0.2); };
   const lightAt = () => {
     const day = G.tod > 6 && G.tod < 20.5 ? Math.min(1, (20.5 - G.tod) / 1.5, (G.tod - 6) / 1.5) : 0;
     let l = G.under ? 0 : Math.max(0.22, day);
@@ -353,7 +366,7 @@
       const li = lightAt();
       G.fear += dt * (li < 0.3 ? (0.3 - li) * (G.under ? 22 : 9) : -(li - 0.3) * 10) + (G.under ? dt * 0.4 : 0);
       G.fear = Math.max(G.fmin, Math.min(100, G.fear));
-      if (G.fear > 15 && once('fearTip')) tip('R\u00e4dslan v\u00e4xer i m\u00f6rkret. Ljus lugnar.');
+      if (G.fear > 15 && G.ph !== 'fight' && once('fearTip')) tip('R\u00e4dslan v\u00e4xer i m\u00f6rkret. Ljus lugnar.');
       hud.style.display = G.ph === 'end' ? 'none' : 'block'; $('#fb').style.width = G.fear + '%';
       const showB = G.under || G.ph === 'down'; $('#bl').style.display = $('#bu').style.display = showB ? 'block' : 'none'; $('#bb').style.width = G.fuel * 100 + '%';
       vg.style.opacity = Math.min(0.9, G.fear / 90);
@@ -367,7 +380,6 @@
     place(FX + 0.5, FY + 6.5); lookAt(BX + 0.5, BY + 0.5, 10); G.au = npc(1, FX + 1.8, FY + 4.4, 6, 0, 1); face(G.au, st[0], st[1]);
     const start = () => { $('#st').style.display = 'none'; audio(); cv.requestPointerLock?.()?.catch?.(() => {}); go('night'); if (qs.get('k')) { G.q.length = 0; nextLine(); skip(qs.get('k')); } };
     $('#go').onclick = start;
-    addEventListener('mousedown', (e) => { if (e.button === 0) mash(); }); addEventListener('keydown', (e) => { if (e.code === 'Space') mash(); });
     if (qs.has('autostart')) start();
     // test hook
     window.g = { G, tts, go, skip, say, nextLine, gKey, place, lookAt, get st() { return [...st.slice(0, 4)]; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, target };

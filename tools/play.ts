@@ -21,8 +21,14 @@ for (const s of steps) {
   if (s.nav) { await cmd('Page.navigate', { url: s.nav }); }
   if (s.wait) await sleep(s.wait);
   if (s.eval) { const e = await cmd('Runtime.evaluate', { expression: s.eval, returnByValue: true, awaitPromise: true }); console.log('eval:', s.label ?? s.eval.slice(0, 60), '=>', JSON.stringify(e.result?.value ?? e.exceptionDetails?.exception?.description ?? e).slice(0, 400)); }
-  if (s.key) { const k = { code: s.key, key: s.key.replace('Key', '').toLowerCase() }; await cmd('Input.dispatchKeyEvent', { type: 'keyDown', ...k }); await sleep(s.ms ?? 80); await cmd('Input.dispatchKeyEvent', { type: 'keyUp', ...k }); }
-  if (s.mouse) await cmd('Input.dispatchMouseEvent', { type: s.mouse === 'down' ? 'mousePressed' : 'mouseReleased', x: w / 2, y: h / 2, button: s.button ?? 'left', clickCount: 1 });
+  if (s.key) { const k = { code: s.key, key: s.key === 'Space' ? ' ' : s.key.replace('Key', '').toLowerCase() }; if (s.hold !== 'up') await cmd('Input.dispatchKeyEvent', { type: 'keyDown', ...k }); if (s.hold) { if (s.hold === 'up') await cmd('Input.dispatchKeyEvent', { type: 'keyUp', ...k }); } else { await sleep(s.ms ?? 80); await cmd('Input.dispatchKeyEvent', { type: 'keyUp', ...k }); } }
+  if (s.mouse) {
+    const x = s.x ?? w / 2, y = s.y ?? h / 2, b = s.button ?? 'left';
+    if (s.mouse === 'move') await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+    if (s.mouse === 'down' || s.mouse === 'click') await cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: b, buttons: b === 'right' ? 2 : 1, clickCount: 1 });
+    if (s.mouse === 'click') await sleep(s.ms ?? 60);
+    if (s.mouse === 'up' || s.mouse === 'click') await cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: b, buttons: 0, clickCount: 1 });
+  }
   if (s.shot) { const r = await cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(s.shot, Buffer.from(r.data, 'base64')); console.log('saved', s.shot); }
 }
 console.log('errors:', errs);
