@@ -279,7 +279,7 @@ const wasmP = WebAssembly.instantiateStreaming(fetch('g.wasm'), { env: { msin: M
   const panel = $('#s'); let row = 0, aSel = 0;
   const opened = () => panel.classList.contains('on');
   const syncPanel = () => {
-    panel.querySelectorAll('i').forEach((e) => e.classList.toggle('on', e.dataset.v === String({ fx: snes ? 's' : +hq, info: +info, tod, edge, dith, sikt, leaf: leafM(), res: resv }[e.dataset.k])));
+    panel.querySelectorAll('i').forEach((e) => e.classList.toggle('on', e.dataset.v === String({ fx: snes ? 's' : +hq, info: +info, tts: +tts.on, tod, edge, dith, sikt, leaf: leafM(), res: resv }[e.dataset.k])));
     panel.querySelectorAll('p').forEach((e, i) => { e.classList.toggle('f', i === row); e.classList.toggle('x', (snes && !!e.querySelector('[data-k="tod"],[data-k="edge"],[data-k="dith"],[data-k="leaf"],[data-k="sikt"]')) || (!resOn() && !!e.querySelector('[data-k="res"]'))); });
     panel.querySelectorAll('[data-a]').forEach((e) => e.classList.toggle('on', acts(row)[aSel] === e));
   };
@@ -298,6 +298,7 @@ const wasmP = WebAssembly.instantiateStreaming(fetch('g.wasm'), { env: { msin: M
     else if (k === 'edge') { if (edge !== +v) { edge = +v; localStorage.setItem('grm-edge', v); AREA = area0(); slow = fast = 0; ceil = 1e9; resize(); } }
     else if (k === 'sikt') { sikt = +v; localStorage.setItem('grm-view', v); resize(); }
     else if (k === 'res') { if (!resOn()) return syncPanel(); resv = v; localStorage.setItem('grm-res', v); AREA = area0(); slow = fast = 0; ceil = 1e9; Object.assign(drs, { ok: 0, ceil: 1e9, w: 0, t: 0, d: [] }); resize(); }
+    else if (k === 'tts') ttsSet(v === '1');
     else { tod = v; localStorage.setItem('grm-tod', v); }
     syncPanel();
   };

@@ -9,11 +9,47 @@
   const once = (k) => !G.flags[k] && (G.flags[k] = 1);
   // narration: lines [speaker, text, quote?]; E / click skips, otherwise ~reading time each
   const say = (lines, then) => { G.q.push(...lines.map((l) => (typeof l === 'string' ? ['', l, 0] : l))); if (then) G.q.push(then); if (!G.cur) nextLine(); };
+  // ---- read-aloud (Web Speech API, no audio files): a Swedish voice reads each narration line ----
+  // The line stays up until the speech has ended + a short pause; E skips (cancels). No sv voice -> text only.
+  const SS = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
+  const tts = { on: localStorage.getItem('grm-tts') !== '0', v: null, id: 0, q: [] };
+  const pickVoice = () => {
+    let vs = []; try { vs = SS ? SS.getVoices() || [] : []; } catch {}
+    const sc = (v) => (/alva/i.test(v.name) ? 100 : /klara/i.test(v.name) ? 95 : /google/i.test(v.name) ? 90 : /natural|neural/i.test(v.name) ? 85 : 10) +
+      (/premium|enhanced|f\u00f6rb\u00e4ttrad/i.test(v.name) ? 20 : 0) + (v.localService ? 2 : 0) + (/^sv[-_]se/i.test(v.lang) ? 3 : 0);
+    const sv = vs.filter((v) => /^sv([-_]|$)/i.test(v.lang || '')).sort((a, b) => sc(b) - sc(a));
+    const had = tts.v; tts.v = sv[0] || null;
+    if (!had && tts.v && G.cur && !tts.busy && G.t - (G.t0 || 0) < 3) speak(G.cur);   // voices arrived late (Chrome): read the line on screen
+  };
+  const hush = () => { tts.id++; tts.busy = false; tts.q.length = 0; try { if (SS && (SS.speaking || SS.pending)) SS.cancel(); } catch {} };   // Safari can drop a speak() right after an idle cancel()
+  // split into sentences (Chrome cuts long utterances after ~15 s); very long ones also at commas
+  const chunks = (t) => (t.match(/[^.!?\u2026]+[.!?\u2026]*["\u201d\u00bb]?\s*/g) || [t]).flatMap((s) => {
+    if (s.length < 170) return [s];
+    const o = ['']; for (const p of s.replace(/([,;:])\s+/g, '$1\n').split('\n')) { if (o[o.length - 1].length + p.length > 150) o.push(''); o[o.length - 1] += p + ' '; } return o;
+  }).map((s) => s.trim()).filter(Boolean);
+  const speak = (l) => {
+    hush();
+    if (!SS || !tts.on || mute || !tts.v || G.done) return false;
+    const id = tts.id, txt = l[1].replace(/\s*\(?Grettis saga[^)]*\)?\s*$/i, '').replace(/<[^>]+>/g, ''), parts = chunks(txt);
+    const pitch = { Grettir: 0.9, Au\u00f0unn: 0.95, '\u00deorfinnr': 0.75 }[l[0]] ?? 0.82;
+    try {
+      parts.forEach((s, i) => {
+        const u = new SpeechSynthesisUtterance(s); u.voice = tts.v; u.lang = tts.v.lang || 'sv-SE'; u.rate = 0.86; u.pitch = pitch; u.volume = 1;
+        const end = () => { if (id === tts.id && i === parts.length - 1) { tts.busy = false; if (G.cur === l) G.qt = 0.9; } };
+        u.onend = end; u.onerror = end; tts.q.push(u);   // keep references: Chrome drops callbacks of GC'd utterances
+        SS.speak(u);
+      });
+    } catch { hush(); return false; }
+    tts.busy = true; G.qt = 12 + txt.length * 0.16;   // safety net if onend never fires
+    return true;
+  };
+  const ttsSet = (on) => { tts.on = on; localStorage.setItem('grm-tts', on ? '1' : '0'); if (!on) { if (tts.busy && G.cur) G.qt = 2.4 + G.cur[1].length * 0.055; hush(); } else if (G.cur) speak(G.cur); const pv = hint.textContent, msg = on ? 'Uppl\u00e4sning p\u00e5' : 'Uppl\u00e4sning av'; tip(msg); setTimeout(() => { if (hint.textContent === msg) tip(pv); }, 1600); };
+  if (SS) { addEventListener('pagehide', hush); pickVoice(); try { SS.addEventListener ? SS.addEventListener('voiceschanged', pickVoice) : (SS.onvoiceschanged = pickVoice); } catch {} }
   const nextLine = () => {
-    const l = G.q.shift(); G.cur = null;
+    const l = G.q.shift(); G.cur = null; hush();
     if (typeof l === 'function') { l(); if (!G.cur) nextLine(); return; }
     if (!l) { nar.style.opacity = 0; return; }
-    G.cur = l; G.qt = 2.4 + l[1].length * 0.055;
+    G.cur = l; G.qt = 2.4 + l[1].length * 0.055; G.t0 = G.t || 0; speak(l);
     nar.innerHTML = (l[0] ? `<b>${l[0]}:</b> ` : '') + l[1] + (l[2] ? '<em>Grettis saga kap. 18, fri \u00f6vers\u00e4ttning</em>' : '');
     nar.style.opacity = 1;
   };
@@ -117,7 +153,8 @@
   };
   // ---- input ----
   const gKey = (c) => {
-    if (c === 'KeyM') { mute = !mute; if (AM) AM.gain.value = mute ? 0 : 1; return; }
+    if (c === 'KeyM') { mute = !mute; if (AM) AM.gain.value = mute ? 0 : 1; if (mute && tts.busy) { hush(); if (G.cur) G.qt = 2.4 + G.cur[1].length * 0.055; } return; }
+    if (c === 'KeyT') { ttsSet(!tts.on); syncPanel(); return; }
     if (G.ph === 'title' || G.done) return;
     const act0 = c === 'Mouse0' || c === 'Space', e = c === 'KeyE' || c === 'Enter';
     if (G.cur && (e || (act0 && G.lock && G.ph !== 'fight'))) { nextLine(); return; }
@@ -333,5 +370,5 @@
     addEventListener('mousedown', (e) => { if (e.button === 0) mash(); }); addEventListener('keydown', (e) => { if (e.code === 'Space') mash(); });
     if (qs.has('autostart')) start();
     // test hook
-    window.g = { G, go, skip, say, nextLine, gKey, place, lookAt, get st() { return [...st.slice(0, 4)]; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, target };
+    window.g = { G, tts, go, skip, say, nextLine, gKey, place, lookAt, get st() { return [...st.slice(0, 4)]; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, target };
   };

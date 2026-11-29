@@ -1,5 +1,5 @@
 // Headless Chrome (SwiftShader WebGPU) scripted play-through: steps from a JSON file.
-// step: {nav:url} | {wait:ms} | {eval:js} | {shot:path} | {key:code, ms} | {mouse:'down'|'up', button}
+// step: {init:js (before page scripts)} | {nav:url} | {wait:ms} | {eval:js} | {shot:path} | {key:code, ms} | {mouse:'down'|'up', button}
 import { spawn } from 'node:child_process';
 import { writeFileSync, readFileSync, rmSync } from 'node:fs';
 const steps = JSON.parse(readFileSync(process.argv[2], 'utf8'));
@@ -14,9 +14,10 @@ await new Promise((r) => (ws.onopen = r));
 let id = 0; const pend = new Map<number, (v: any) => void>(); let errs = 0;
 ws.onmessage = (m) => { const d = JSON.parse(m.data as string); if (d.id && pend.has(d.id)) { pend.get(d.id)!(d.result ?? d.error); pend.delete(d.id); } else if (d.method === 'Runtime.consoleAPICalled') { const t = d.params.args.map((a: any) => a.value ?? a.description).join(' '); if (d.params.type === 'error') errs++; console.log('console.' + d.params.type + ':', t.slice(0, 300)); } else if (d.method === 'Runtime.exceptionThrown') { errs++; console.log('EXC:', JSON.stringify(d.params.exceptionDetails).slice(0, 600)); } };
 const cmd = (method: string, params: any = {}) => new Promise<any>((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-await cmd('Runtime.enable'); await cmd('Network.enable'); await cmd('Network.setCacheDisabled', { cacheDisabled: true });
+await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Network.enable'); await cmd('Network.setCacheDisabled', { cacheDisabled: true });
 await cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
 for (const s of steps) {
+  if (s.init) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: s.init });
   if (s.nav) { await cmd('Page.navigate', { url: s.nav }); }
   if (s.wait) await sleep(s.wait);
   if (s.eval) { const e = await cmd('Runtime.evaluate', { expression: s.eval, returnByValue: true, awaitPromise: true }); console.log('eval:', s.label ?? s.eval.slice(0, 60), '=>', JSON.stringify(e.result?.value ?? e.exceptionDetails?.exception?.description ?? e).slice(0, 400)); }

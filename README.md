@@ -12,7 +12,8 @@ wasm-opt hämtas från /tmp/bn/node_modules/.bin (npm i binaryen) om den finns; 
 ## Kontroller
 - Mus/WASD: titta/gå. E (eller klick på berättartext): interagera / hoppa fram i texten. Vänsterklick: gräv, hugg, brottas.
 - Brottning: A/D eller musen i sidled håller balansen; högerklick/Shift = ta i av all kraft (fas 2); vänsterklick reser dig från knä.
-- Klättring: håll W. M: ljud av/på. Touch: knappar E / slag / KRAFT. Gamepad: A = E, RT = slag, LT = kraft.
+- Klättring: håll W. M: ljud av/på (stoppar även uppläsningen). T: uppläsning på/av (även i Inställningar, sparas).
+- Uppläsning: Web Speech API med bästa svenska röst (Alva/Klara på Apple, Google svenska i Chrome). Saknas svensk röst visas bara texten. Touch: knappar E / slag / KRAFT. Gamepad: A = E, RT = slag, LT = kraft.
 
 ## Felsökning
 `?autostart&k=dig|rafters|below|fight|behead|out|end` hoppar till ett avsnitt. `window.g` exponerar spelstate.
