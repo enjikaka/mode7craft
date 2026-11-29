@@ -1,7 +1,7 @@
   // ---------- Grettirs mörker, kapitel 1: Kárrs hög (Grettis saga kap. 18) ----------
   // Phases: title -> night (Vindheimr, the fire on the ness) -> dig (the barrow, day) -> down (rope) -> below
   // (the chamber, brand + darkness) -> fight (wrestling Kárr) -> behead -> out (rope, climb by hand) -> end
-  const BX = 128, BY = 178, FX = 128, FY = 134;
+  const BX = 128, BY = 178, FX = 128, FY = 134, HX = 104, HY = 100;
   const G = { ph: 'title', tod: 23.4, amb: 0.08, fear: 0, fmin: 0, fuel: 0, lit: false, lights: [], props: [], q: [], qt: 0, cdz: 0, flags: {}, au: null, ka: null, rope: null, got: 0, dug: 0, cool: 0 };
   const nar = $('#nar'), prE = $('#pr'), fd = $('#fd'), vg = $('#vg'), hud = $('#hud');
   const blk = (x, y, z) => X.get_block(x, y, z);
@@ -59,6 +59,12 @@
   const fadeTo = (a) => { fd.style.opacity = a; };
   const npc = (kind, x, y, z, fx, fy) => ({ k: kind, p: [x, y, z], f: [fx, fy], w: 0, sw: 0, to: null });
   const face = (n, x, y) => { const d = Math.hypot(x - n.p[0], y - n.p[1]) || 1; n.f = [(x - n.p[0]) / d, (y - n.p[1]) / d]; };
+  const drawSword = () => { G.sw = { m: 'draw', t0: G.t }; noise(5000, 0.5, 0.12, 'highpass'); tone(2100, 1500, 0.55, 0.04, 'triangle'); };
+  // Þorfinnr's hall: master in the middle of the north bench, household on the benches, Grettir standing at the table
+  const hallIn = () => {
+    G.hall = 1; G.gold = G.sax = 0; place(HX + 0.5, HY - 0.85, 6); lookAt(HX + 0.5, HY + 2.6, 7.2);
+    G.npcs = [npc(3 | 4, HX + 0.5, HY + 2.62, 6.075, 0, -1), npc(3 | 4 | 64, HX - 2.5, HY + 2.62, 6.075, 0, -1), npc(3 | 4 | 64, HX + 3.5, HY + 2.62, 6.075, 0, -1), npc(3 | 4 | 64, HX + 1.5, HY - 1.6, 6.075, 0, 1)];
+  };
   const lookAt = (x, y, z) => { const d = [x - st[0], y - st[1], z - cz - 1.55]; yaw = Math.atan2(d[1], d[0]); pitch = -Math.atan2(d[2], Math.hypot(d[0], d[1])); };
   const place = (x, y, z) => { st[0] = x; st[1] = y; st[2] = z ?? topZ(Math.floor(x), Math.floor(y)); st[3] = 0; cz = st[2]; };
   // ---- procedural audio (WebAudio, no files) ----
@@ -84,7 +90,7 @@
   const growl = () => { tone(72, 48, 1.4, 0.35, 'sawtooth'); tone(75, 50, 1.4, 0.25, 'sawtooth', 0.05); noise(500, 1.2, 0.3, 'bandpass'); };
   // ---- phases ----
   const go = (ph) => {
-    G.ph = ph; G.t = 0; prE.textContent = '';
+    G.ph = ph; G.t = 0; prE.textContent = ''; G.look = null;
     if (ph === 'night') {
       place(FX + 0.5, FY + 6.5); lookAt(BX + 0.5, BY + 0.5, 10); G.tod = 23.4; G.amb = 0.08;
       G.au = npc(1, FX + 1.8, FY + 4.4, 6, 0, 1); face(G.au, st[0], st[1]);
@@ -106,6 +112,8 @@
       say([['', 'Grettir gick in i h\u00f6gen. D\u00e4r var m\u00f6rkt och inte v\u00e4lluktande. Han trevade sig nu fram f\u00f6r att se hur det var st\u00e4llt.', 1]], () => tip('Branden brinner ner. Leta dig fram i h\u00f6gen.'));
     }
     if (ph === 'fight') {
+      // he lets go of the treasure, and the brand too: it lies burning on the floor and lights the wrestling
+      if (G.lit && G.fuel > 0) { G.brandAt = [BX - 1.4, BY + 0.35]; G.fuel = Math.max(G.fuel, 0.3); noise(1200, 0.3, 0.2); }
       G.ka = npc(2, BX - 0.5, BY + 1.8, 1, 0, -1); place(BX - 0.5, BY + 0.6, 1); yaw = Math.PI / 2; pitch = -0.05; G.lock = 1;
       G.bal = 0; G.pt = 0; G.win = 0; G.stage = 1; G.knee = 0; G.kneeT = 0; G.riseQ = 0; G.falls = 0; G.grace = 1; G.push = 0; G.mx = 0; G.fear = Math.min(100, G.fear + 35); G.heap = 1;
       growl(); thud(0.8); fd.style.transition = 'none'; fadeTo(0.85); setTimeout(() => { fd.style.transition = ''; fadeTo(0); }, 60);
@@ -114,23 +122,30 @@
       tip('H\u00e5ll balansen: A / D (eller musen \u00e5t sidan) mot hans tryck.');
     }
     if (ph === 'behead') {
-      G.ka.k = 2 | 16; G.ka.p[2] = 1; G.ka.sw = 0; G.lock = 1; G.cdz = 0; tip(''); yaw = Math.PI / 2; pitch = 0.62; thud(1); noise(150, 1.2, 0.6);
+      G.ka.k = 2 | 16; G.ka.p[2] = 1; G.ka.sw = 0; G.lock = 1; G.cdz = 0; tip(''); yaw = Math.PI / 2; pitch = 0.62; G.look = [G.ka.p[0], G.ka.p[1] + 0.8, 1.05]; thud(1); noise(150, 1.2, 0.6);
       for (let i = 0; i < 8; i++) parts.push({ p: [G.ka.p[0], G.ka.p[1] + 0.6, 1.2], v: [(Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, Math.random() * 3 + 1], life: 0.7 }); partId = 2;
       say([['', 'S\u00e5 slutade det att h\u00f6gbon f\u00f6ll bakl\u00e4nges, och det blev ett v\u00e4ldigt brak av det.', 1], ['', 'D\u00e5 sprang Au\u00f0unn fr\u00e5n repet och trodde att Grettir var d\u00f6d.', 1]],
-        () => { G.au = null; G.cut = 1; G.cutAt = G.t; });
+        () => { G.au = null; drawSword(); say([['', 'Grettir drog nu sv\u00e4rdet J\u00f6kulsnautr', 1]], () => { G.cut = 1; G.cutAt = G.t; }); });
     }
     if (ph === 'out') { G.lock = 0; tip('G\u00e5 till repet med godset.'); }
     if (ph === 'climb') { G.lock = 1; place(G.rope[0], G.rope[1] - 0.35, st[2]); tip('H\u00e5ll W (eller pinnen fram\u00e5t): kl\u00e4ttra upp f\u00f6r repet med h\u00e4nderna.'); }
     if (ph === 'end') {
-      G.lock = 1; fadeTo(1); tip(''); hud.style.display = 'none';
-      say([['', 'Grettir hade blivit mycket stel efter mellanhavandet med K\u00e1rr. Han gick nu hem till \u00deorfinnrs g\u00e5rd med godset. D\u00e5 hade allt folk satt sig till bords.', 1],
-        ['\u00deorfinnr', 'Vad hade du f\u00f6r br\u00e5dskande \u00e4renden, att du inte kunde h\u00e5lla m\u00e5ltid med andra m\u00e4n?', 1],
-        ['Grettir', 'Mycket sm\u00e5tt h\u00e4nder sena kv\u00e4llar.', 1],
-        ['', 'Han lade fram p\u00e5 bordet allt gods han hade tagit ur h\u00f6gen. Ett f\u00f6rem\u00e5l hade han mest \u00f6gonen p\u00e5: en sax, ett s\u00e5 gott vapen att han sade sig aldrig ha sett b\u00e4ttre. Den lade han fram sist.', 1],
-        ['', '\u00deorfinnr ljusnade n\u00e4r han s\u00e5g godset och saxen, ty det var en sl\u00e4ktklenod som aldrig hade g\u00e5tt ur \u00e4tten.', 1],
-        ['\u00deorfinnr', 'Det gods \u00e4r illa f\u00f6rvarat som g\u00f6mts i jorden eller burits i h\u00f6g. D\u00e4rf\u00f6r ger jag dig ingen skuld f\u00f6r detta, eftersom du f\u00f6rde det till mig.', 1],
-        ['', '\u00deorfinnr tog emot godset och f\u00f6rvarade saxen vid sin s\u00e4ng. S\u00e5 led vintern fram mot jul.', 1]],
-        () => { nar.style.opacity = 0; const s = $('#st'); s.innerHTML = '<div><h1>Grettirs m\u00f6rker</h1><p class="k">Slut p\u00e5 kapitel 1 \u00b7 K\u00e1rrs h\u00f6g</p><p class="c">Efter Grettis saga kap. 18. Citaten \u00e4r fria \u00f6vers\u00e4ttningar fr\u00e5n den isl\u00e4ndska texten.<br>N\u00e4sta kapitel: Jul p\u00e5 Haramsey.</p><i id="go2">Spela igen</i></div>'; s.style.display = 'flex'; $('#go2').onclick = () => location.reload(); document.exitPointerLock?.(); G.done = 1; });
+      // home to Þorfinnr's farm: first outside the hall in the night, then inside at the table
+      G.lock = 1; tip(''); hud.style.display = 'none'; G.au = G.ka = null; G.brandAt = null; G.lit = false; G.under = 0; G.sw = null;
+      fd.style.transition = 'opacity .8s'; fadeTo(1);
+      setTimeout(() => {
+        place(HX - 15.5, HY + 0.5); lookAt(HX - 8, HY + 0.5, 7.2); G.tod = 20.9; G.amb = 0.08; G.hall = 0; fadeTo(0);
+        say([['', 'Grettir hade blivit mycket stel efter mellanhavandet med K\u00e1rr. Han gick nu hem till \u00deorfinnrs g\u00e5rd med godset. D\u00e5 hade allt folk satt sig till bords.', 1]], () => {
+          fadeTo(1);
+          setTimeout(() => {
+            hallIn(); fadeTo(0);
+            say([['\u00deorfinnr', 'Vad hade du f\u00f6r br\u00e5dskande \u00e4renden, att du inte kunde h\u00e5lla m\u00e5ltid med andra m\u00e4n?', 1], ['Grettir', 'Mycket sm\u00e5tt h\u00e4nder sena kv\u00e4llar.', 1], () => { G.gold = 1; G.look = [HX + 0.6, HY + 1.85, 6.8]; thud(0.25); noise(3000, 0.4, 0.12, 'highpass'); }, ['', 'Han lade fram p\u00e5 bordet allt gods han hade tagit ur h\u00f6gen. Ett f\u00f6rem\u00e5l hade han mest \u00f6gonen p\u00e5: en sax, ett s\u00e5 gott vapen att han sade sig aldrig ha sett b\u00e4ttre. Den lade han fram sist.', 1],
+              () => { G.sax = 1; tone(1500, 1100, 0.6, 0.05, 'triangle'); }, ['', '\u00deorfinnr ljusnade n\u00e4r han s\u00e5g godset och saxen, ty det var en sl\u00e4ktklenod som aldrig hade g\u00e5tt ur \u00e4tten.', 1], () => { G.look = [HX + 0.5, HY + 2.6, 7.3]; }, ['\u00deorfinnr', 'Det gods \u00e4r illa f\u00f6rvarat som g\u00f6mts i jorden eller burits i h\u00f6g. D\u00e4rf\u00f6r ger jag dig ingen skuld f\u00f6r detta, eftersom du f\u00f6rde det till mig.', 1], ['', '\u00deorfinnr tog emot godset och f\u00f6rvarade saxen vid sin s\u00e4ng. S\u00e5 led vintern fram mot jul.', 1],
+              () => { fd.style.transition = 'opacity 1.2s'; fadeTo(1); setTimeout(fin, 1300); }]);
+          }, 900);
+        });
+      }, 850);
+      const fin = () => { nar.style.opacity = 0; const s = $('#st'); s.innerHTML = '<div><h1>Grettirs m\u00f6rker</h1><p class="k">Slut p\u00e5 kapitel 1 \u00b7 K\u00e1rrs h\u00f6g</p><p class="c">Efter Grettis saga kap. 18. Citaten \u00e4r fria \u00f6vers\u00e4ttningar fr\u00e5n den isl\u00e4ndska texten.<br>N\u00e4sta kapitel: Jul p\u00e5 Haramsey.</p><i id="go2">Spela igen</i></div>'; s.style.display = 'flex'; $('#go2').onclick = () => location.reload(); document.exitPointerLock?.(); G.done = 1; };
     }
   };
   // ---- debug skip (?k=dig|rafters|below|fight|behead|out|end) and test API ----
@@ -147,8 +162,8 @@
     for (const [x, y, z] of [[BX - 2, BY + 2], [BX + 2, BY + 2], [BX - 2, BY + 3], [BX + 2, BY + 3], [BX, BY + 1]]) { X.break_block(x, y, 1); touch1(x, y, 1, 0); }
     G.got = 5; G.under = 1; G.lit = true; G.fuel = 0.7;
     go('fight'); G.q.length = 0; nextLine();
-    if (n >= 4) { G.ka.p[1] = BY - 0.4; place(BX + 0.5, BY - 1.25, 1); go('behead'); G.q.length = 0; nextLine(); G.au = null; G.cut = 1; }
-    if (n >= 5) { G.ka.k |= 8 | 32; G.cut = 0; go('out'); }
+    if (n >= 4) { G.ka.p[1] = BY - 0.4; place(BX + 0.5, BY - 1.25, 1); go('behead'); G.q.length = 0; nextLine(); G.au = null; G.cut = 1; G.sw = { m: 'idle', t0: 0 }; }
+    if (n >= 5) { G.ka.k |= 8 | 32; G.cut = 0; G.sw = null; go('out'); }
     if (n >= 6) go('end');
   };
   // ---- input ----
@@ -185,21 +200,21 @@
       return;
     }
     if (G.ph === 'behead' && G.cut === 1 && (act0 || e) && G.t - (G.cutAt || 0) > 0.6) {
-      G.cut = 2; fd.style.transition = 'none'; fadeTo(1); noise(900, 0.5, 0.8, 'bandpass'); thud(0.9);
-      setTimeout(() => { fd.style.transition = 'opacity 1.6s'; fadeTo(0); G.ka.k |= 8; }, 700);
-      say([['', 'Grettir drog nu sv\u00e4rdet J\u00f6kulsnautr och h\u00f6gg h\u00f6gbon i halsen s\u00e5 att huvudet gick av.', 1]], () => { G.cut = 3; G.cutAt = G.t; });
+      // the swing: raise, strike at the neck (hit at 0.42 s, handled per frame), follow through
+      G.cut = 2; G.sw = { m: 'cut', t0: G.t }; G.hit = 0; noise(700, 0.35, 0.3, 'bandpass', 0.2);
       return;
     }
     if (G.ph === 'behead' && G.cut === 3 && (e || act0) && G.t - (G.cutAt || 0) > 0.6) {
-      G.cut = 4; G.ka.k |= 32; G.fear = Math.max(G.fmin, G.fear - 30); thud(0.3);
-      say([['', 'Han satte det vid hans l\u00e5r.', 1]], () => go('out'));
+      // he lays the head at the thigh: the view goes down to it, then it is there
+      G.cut = 4; G.lay = G.t; G.fear = Math.max(G.fmin, G.fear - 30); const K = G.ka.p; G.look = [K[0] - 0.5, K[1] + 0.7, K[2] + 0.2];
+      say([['', 'Han satte det vid hans l\u00e5r.', 1]], () => { G.ka.k = (G.ka.k | 32) & ~128; go('out'); });
       return;
     }
     if (G.ph === 'out' && e && Math.hypot(st[0] - G.rope[0], st[1] - G.rope[1]) < 1.6) {
-      if (!G.tied) { G.tied = 1; G.heap = 0; say([['', 'Grettir gick sedan till repet med godset, och Au\u00f0unn var helt borta. D\u00e5 m\u00e5ste han ta sig upp f\u00f6r repet med handkraft.', 1], ['', 'Han hade knutit godset vid en lina.', 1]]); }
+      if (!G.tied) { G.tied = 1; say([['', 'Grettir gick sedan till repet med godset, och Au\u00f0unn var helt borta. D\u00e5 m\u00e5ste han ta sig upp f\u00f6r repet med handkraft.', 1], ['', 'Han hade knutit godset vid en lina.', 1]]); }
       go('climb'); return;
     }
-    if (G.ph === 'top' && e) { say([['', 'Och linan med godset drog han upp efter\u00e5t.', 1]], () => go('end')); G.ph = 'end0'; noise(400, 1.5, 0.2); }
+    if (G.ph === 'top' && e) { G.haul = G.t; prE.textContent = ''; say([['', 'Och linan med godset drog han upp efter\u00e5t.', 1]], () => setTimeout(() => go('end'), Math.max(0, 2.8 - (G.t - G.haul)) * 1000)); G.ph = 'end0'; noise(400, 1.5, 0.2); }
   };
   // fight: mouse sideways = counter the push
   const gLook = (dx) => { if (G.ph !== 'fight') return false; G.mx += dx; return true; };
@@ -267,7 +282,17 @@
       if (G.got >= 5 && Math.hypot(st[0] - G.rope[0], st[1] - G.rope[1]) < 1.7) go('fight');
     }
     if (P === 'fight') fight(dt);
-    if (P === 'behead') { prE.textContent = G.cut === 1 && !G.cur ? 'V\u00e4nsterklick \u2013 dra J\u00f6kulsnautr och hugg' : G.cut === 3 && !G.cur ? 'E \u2013 l\u00e4gg huvudet vid hans l\u00e5r' : ''; }
+    if (P === 'behead' && G.sw?.m === 'cut' && !G.hit && G.t - G.sw.t0 >= 0.42) {
+      G.hit = 1; G.ka.k |= 8 | 128; thud(0.9); noise(900, 0.5, 0.8, 'bandpass'); fd.style.transition = 'none'; fadeTo(0.7); setTimeout(() => { fd.style.transition = 'opacity 1.2s'; fadeTo(0); }, 90);
+      for (let i = 0; i < 8; i++) parts.push({ p: [G.ka.p[0], G.ka.p[1] + 1.3, 1.25], v: [(Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, Math.random() * 2 + 0.5], life: 0.6 }); partId = 27;
+      say([['', 'och h\u00f6gg h\u00f6gbon i halsen s\u00e5 att huvudet gick av.', 1]], () => { G.cut = 3; G.cutAt = G.t; G.sw = { m: 'down', t0: G.t }; });
+    }
+    if (P === 'behead' && G.cut === 4 && G.t - G.lay > 0.7 && !(G.ka.k & 32)) { G.ka.k = (G.ka.k | 32) & ~128; thud(0.35); }
+    if (G.look) {
+      const d = [G.look[0] - st[0], G.look[1] - st[1], G.look[2] - cz - 1.55], ty = Math.atan2(d[1], d[0]), tp = -Math.atan2(d[2], Math.hypot(d[0], d[1])), k = Math.min(1, dt * 2.5);
+      yaw += Math.atan2(Math.sin(ty - yaw), Math.cos(ty - yaw)) * k; pitch += (tp - pitch) * k;
+    }
+    if (P === 'behead') { prE.textContent = G.cut === 1 && !G.cur ? 'V\u00e4nsterklick eller E \u2013 hugg med J\u00f6kulsnautr' : G.cut === 3 && !G.cur ? 'E \u2013 l\u00e4gg huvudet vid hans l\u00e5r' : ''; }
     if (P === 'out') prE.textContent = Math.hypot(st[0] - G.rope[0], st[1] - G.rope[1]) < 1.6 ? 'E \u2013 kl\u00e4ttra upp f\u00f6r repet' : '';
     if (P === 'climb') {
       const up = keys.has('KeyW') || keys.has('ArrowUp') || stick.y > 0.5 || G.auto;
@@ -278,7 +303,7 @@
         // step onto the rim: the nearest standable column around the hole
         let best = null;
         for (let r = 1; r < 5 && !best; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const x = Math.floor(G.rope[0]) + i, y = Math.floor(G.rope[1]) + j, z = topZ(x, y); if (!best && z >= 6 && !blk(x, y, z) && !blk(x, y, z + 1)) best = [x + 0.5, y + 0.5, z]; }
-        place(...best); G.cz = null; G.cdz = 0; G.ph = 'top'; G.under = 0; G.lit = false; prE.textContent = 'E \u2013 dra upp linan med godset'; tip(''); G.tod = 22;
+        place(...best); lookAt(G.rope[0], G.rope[1], G.rope[2] - 0.8); G.cz = null; G.cdz = 0; G.ph = 'top'; G.under = 0; G.lit = false; prE.textContent = 'E \u2013 dra upp linan med godset'; tip(''); G.tod = 19.4; G.amb = 0.35;
       }
     }
     if (P === 'top') prE.textContent = G.cur ? '' : 'E \u2013 dra upp linan med godset';
@@ -345,9 +370,39 @@
     }
     // the rope
     if (G.rope && G.ph !== 'end') box(G.rope[0] - 0.035, G.rope[1] - 0.035, 1, G.rope[0] + 0.035, G.rope[1] + 0.035, G.rope[2], 30);
-    if (G.heap) box(G.rope[0] - 0.3, G.rope[1] - 0.75, 1, G.rope[0] + 0.25, G.rope[1] - 0.3, 1.22, 10);
+    if (G.heap && G.ph !== 'end') {   // the treasure at the rope; tied to the line it is hauled up at the end
+      const hz = G.haul != null ? (G.rope[2] - 1.6) * Math.min(1, (G.t - G.haul) / 1.8) : 0, ox = G.haul != null ? 0.15 : 0;
+      box(G.rope[0] - 0.3 + ox, G.rope[1] - 0.75 + ox * 2, 1 + hz, G.rope[0] + 0.25 - ox, G.rope[1] - 0.3 + ox, 1.22 + hz, 10);
+    }
+    // Jökulsnautr in his right hand: a blade of small steel cubes, guard, grip (camera space poses, eased)
+    if (G.sw) {
+      const s = G.sw, t = G.t - s.t0, I = [[0.5, 0.27, -0.3], [0.32, -0.1, 0.94]], Up_ = [[0.36, 0.3, 0.06], [0.15, -0.12, 0.98]], H = [[0.46, 0.12, -0.2], [0.94, -0.28, -0.18]], Lo = [[0.4, 0.32, -0.9], [0.32, -0.1, 0.94]];
+      let A = I, B = I, k = 0;
+      if (s.m === 'draw') { A = Lo; B = I; k = t / 0.6; }
+      else if (s.m === 'cut') { if (t < 0.25) { A = I; B = Up_; k = t / 0.25; } else if (t < 0.45) { A = Up_; B = H; k = (t - 0.25) / 0.2; } else { A = H; B = I; k = Math.max(0, t - 1.2) / 0.6; } }
+      else if (s.m === 'down') { A = I; B = Lo; k = t / 0.5; if (k >= 1) G.sw = null; }
+      k = Math.min(1, Math.max(0, k)); k = k * k * (3 - 2 * k);
+      const mix = (a, b) => a.map((v, i) => v + (b[i] - v) * k), h = mix(A[0], B[0]), dd = mix(A[1], B[1]), dl = Math.hypot(...dd), d = dd.map((v) => v / dl);
+      const W = (v) => [0, 1, 2].map((i) => cam.o[i] + cam.F[i] * v[0] + cam.R[i] * v[1] + cam.Up[i] * v[2]);
+      const hw = W(h), dw = [0, 1, 2].map((i) => cam.F[i] * d[0] + cam.R[i] * d[1] + cam.Up[i] * d[2]);
+      const cube = (c, r, id) => box(c[0] - r, c[1] - r, c[2] - r, c[0] + r, c[1] + r, c[2] + r, id), at = (u) => hw.map((v, i) => v + dw[i] * u);
+      if (G.sw) { cube(at(-0.05), 0.022, 11); cube(at(0.025), 0.034, 32); for (let i = 0; i < 9; i++) cube(at(0.08 + i * 0.062), i === 8 ? 0.017 : 0.026, 33); }
+    }
+    // Þorfinnr's hall: benches, the long table on trestles, then the treasure and the sax laid on it
+    if (G.hall) {
+      box(HX - 6.8, HY + 2.3, 6, HX + 7.8, HY + 2.98, 6.45, 11); box(HX - 6.8, HY - 1.98, 6, HX + 7.8, HY - 1.3, 6.45, 11);
+      box(HX - 5, HY + 1.55, 6.62, HX + 6, HY + 2.18, 6.72, 11); for (const x of [HX - 4.5, HX + 0.4, HX + 5.3]) box(x, HY + 1.65, 6, x + 0.12, HY + 2.08, 6.62, 11);
+      if (G.gold) { box(HX + 0.05, HY + 1.68, 6.72, HX + 0.4, HY + 1.95, 6.86, 10); box(HX + 0.5, HY + 1.74, 6.72, HX + 0.75, HY + 2.02, 6.82, 10); box(HX - 0.5, HY + 1.7, 6.72, HX - 0.1, HY + 2.05, 6.98, 12); box(HX + 0.85, HY + 1.66, 6.72, HX + 1.1, HY + 1.9, 6.8, 10); }
+      if (G.sax) { box(HX + 1.32, HY + 1.8, 6.72, HX + 1.9, HY + 1.86, 6.745, 33); box(HX + 1.16, HY + 1.79, 6.72, HX + 1.32, HY + 1.87, 6.76, 32); }
+    }
     // the brand in his right hand: a charred stick and its flame; light radius shrinks with the fuel
-    if (G.lit && (G.under || G.ph === 'down')) {
+    if (G.brandAt && G.ph !== 'end') {
+      // the brand dropped in the fight: stuck in the earth floor, burning slowly, lighting the chamber
+      const b = G.brandAt, f = fl(1), r = 3 + 5.5 * G.fuel;
+      box(b[0] - 0.025, b[1] - 0.025, 1, b[0] + 0.025, b[1] + 0.025, 1.3, 32);
+      box(b[0] - 0.03, b[1] - 0.03, 1.3, b[0] + 0.03, b[1] + 0.03, 1.3 + (0.03 + 0.05 * G.fuel) * f, 31);
+      L.push([b[0], b[1], 1.42, Math.round(r) * 10 + (0.55 + 0.6 * G.fuel) * f]);
+    } else if (G.lit && (G.under || G.ph === 'down')) {
       if (G.ph !== 'fight') G.fuel -= dt / 125;
       if (G.fuel <= 0) { G.lit = false; G.fuel = 0; say([['', 'Branden slocknade.', 0]]); tip('Treva dig fram i m\u00f6rkret.'); }
       const F = cam.F, R = cam.R, Up = cam.Up, o = cam.o, k = G.ph === 'climb' ? -0.25 : 0, p = [0, 1, 2].map((i) => o[i] + F[i] * 0.62 + R[i] * (0.3 + k) - Up[i] * 0.26);
@@ -359,19 +414,19 @@
     } else if (G.under) L.push([cam.o[0] + cam.F[0] * 0.6, cam.o[1] + cam.F[1] * 0.6, cam.o[2] - 0.2, 20 + 0.12]);   // groping in the dark: only what is within arm's reach
     G.lights = L.slice(0, 8); G.props = Pr.slice(0, 128);
     // avatars: Auðunn and Kárr (shader slots 0..3)
-    let n = 0; for (const a of [G.au, G.ka]) if (a) { U.set([...a.p, a.k, ...a.f, a.w, a.sw], 88 + n * 8); n++; }
+    let n = 0; for (const a of G.npcs || [G.au, G.ka]) if (a) { U.set([...a.p, a.k, ...a.f, a.w, a.sw], 88 + n * 8); n++; }
     U[85] = n;
     // fear (early form): darkness raises it, light lowers it; heartbeat, vignette and a little shake
     if (G.ph !== 'title' && !G.done) {
       const li = lightAt();
       G.fear += dt * (li < 0.3 ? (0.3 - li) * (G.under ? 22 : 9) : -(li - 0.3) * 10) + (G.under ? dt * 0.4 : 0);
-      G.fear = Math.max(G.fmin, Math.min(100, G.fear));
-      if (G.fear > 15 && G.ph !== 'fight' && once('fearTip')) tip('R\u00e4dslan v\u00e4xer i m\u00f6rkret. Ljus lugnar.');
+      G.fear = G.ph === 'end' ? 0 : Math.max(G.fmin, Math.min(100, G.fear));
+      if (G.fear > 15 && G.ph === 'below' && once('fearTip')) tip('R\u00e4dslan v\u00e4xer i m\u00f6rkret. Ljus lugnar.');
       hud.style.display = G.ph === 'end' ? 'none' : 'block'; $('#fb').style.width = G.fear + '%';
       const showB = G.under || G.ph === 'down'; $('#bl').style.display = $('#bu').style.display = showB ? 'block' : 'none'; $('#bb').style.width = G.fuel * 100 + '%';
       vg.style.opacity = Math.min(0.9, G.fear / 90);
       if (G.fear > 28 && (G.hb = (G.hb ?? 0) - dt) <= 0) { G.hb = 60 / (50 + G.fear); tone(60, 40, 0.12, 0.1 + G.fear / 400); tone(55, 38, 0.1, 0.07 + G.fear / 500, 'sine', 0.18); }
-      if (WG) WG.gain.value = mute ? 0 : G.under ? 0.02 : 0.12;
+      if (WG) WG.gain.value = mute ? 0 : G.under || G.hall ? 0.02 : 0.12;
     }
   };
   const gInit = () => {

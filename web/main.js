@@ -592,7 +592,7 @@ const wasmP = WebAssembly.instantiateStreaming(fetch('g.wasm'), { env: { msin: M
     // lights: hearth torches in the world (nearest first) + the game's lights (brand, barrow fire)
     if ((lightsT -= dt) <= 0 || !dt) {
       lightsT = 0.5; lights = [];
-      const w = W8(); for (let z = 1; z < NZ; z++) for (let y = 120; y < 150; y++) for (let x = 110; x < 150; x++) if (w[(z * N + y) * N + x] === 8) lights.push([x + 0.5, y + 0.5, z + 0.72]);
+      const w = W8(); for (let z = 1; z < NZ; z++) for (let y = 92; y < 150; y++) for (let x = 94; x < 150; x++) if (w[(z * N + y) * N + x] === 8) lights.push([x + 0.5, y + 0.5, z + 0.72]);
       lights.sort((a, b) => Math.hypot(a[0] - st[0], a[1] - st[1]) - Math.hypot(b[0] - st[0], b[1] - st[1])).length = Math.min(lights.length, 24);
     }
     const tf = tf0, L = [...lights.map((l, i) => [...l, 0.85 + 0.15 * Math.sin(tf * 13 + i * 1.7) * Math.sin(tf * 7.3 + i)]), ...G.lights];

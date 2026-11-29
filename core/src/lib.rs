@@ -139,6 +139,7 @@ pub extern "C" fn pick(ox: f32, oy: f32, oz: f32, dx: f32, dy: f32, dz: f32, max
 // Auðunn's farm (Vindheimr) with Kárr the Old's barrow on its head.
 pub const BX: i32 = 128; pub const BY: i32 = 178;   // barrow centre
 const FX: i32 = 128; const FY: i32 = 134;            // farm (longhouse centre)
+const HX: i32 = 104; const HY: i32 = 100;            // Þorfinnr's hall (the end of the chapter)
 const BONE: u8 = 9; const GOLD: u8 = 10; const TIMB: u8 = 11; const CHEST: u8 = 12; const PLANK: u8 = 7;
 fn segd(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
     let (vx, vy, wx, wy) = (bx - ax, by - ay, px - ax, py - ay);
@@ -167,6 +168,8 @@ pub extern "C" fn gen(seed: u32, _n: u32) {
             if r2 < r1 && f > 6.5 { f = 6.5 + (f - 6.5) * 0.3; }
             if db < 14.0 && r < 1.0 { let k = clamp((14.0 - db) / 5.0, 0.0, 1.0); f = f + (6.2 - f) * k; }
             if df < 14.0 && r < 1.0 { let k = clamp((14.0 - df) / 5.0, 0.0, 1.0); f = f + (6.2 - f) * k; }
+            let dh = sqrt((fx - HX as f32) * (fx - HX as f32) + (fy - HY as f32) * (fy - HY as f32));
+            if dh < 16.0 && r < 1.0 { let k = clamp((16.0 - dh) / 5.0, 0.0, 1.0); f = f + (6.2 - f) * k; }
             let f = if f < WL as f32 { WL as f32 + (f - WL as f32) * 0.7 } else { f };
             let h = clamp(floor(f), 0.0, 9.0) as i32;
             unsafe { H[y as usize * N + x as usize] = h as u8; }
@@ -211,7 +214,20 @@ pub extern "C" fn gen(seed: u32, _n: u32) {
     fill(FX - 1, FY + 3, 8, FX, FY + 3, 8, PLANK);
     fill(FX - 5, FY - 2, 6, FX + 5, FY - 2, 6, PLANK);   // benches
     fill(FX - 5, FY + 2, 6, FX - 2, FY + 2, 6, PLANK); fill(FX + 2, FY + 2, 6, FX + 5, FY + 2, 6, PLANK);
+    fill(FX - 6, FY - 2, 5, FX + 6, FY + 2, 5, DIRT);
     for x in [FX - 3, FX - 1, FX + 1, FX + 3] { set(x, FY, 5, STONE); set(x, FY, 6, TORCH); }   // long hearth
+    // Þorfinnr's hall: a long turf hall, long hearth down the middle (benches, tables, treasure are props)
+    fill(HX - 8, HY - 3, 6, HX + 8, HY + 3, 8, DIRT);
+    fill(HX - 8, HY - 3, 6, HX + 8, HY + 3, 6, STONE);
+    fill(HX - 7, HY - 2, 6, HX + 7, HY + 2, 8, 0);
+    fill(HX - 8, HY - 3, 9, HX + 8, HY + 3, 9, GRASS); fill(HX - 7, HY - 2, 9, HX + 7, HY + 2, 9, 0);
+    fill(HX - 8, HY - 2, 10, HX + 8, HY + 2, 10, GRASS); fill(HX - 7, HY - 1, 10, HX + 7, HY + 1, 10, 0);
+    fill(HX - 8, HY - 1, 11, HX + 8, HY + 1, 11, GRASS);
+    fill(HX - 8, HY, 12, HX + 8, HY, 12, GRASS);
+    fill(HX - 8, HY - 1, 6, HX - 8, HY, 7, 0);   // door in the west gable
+    fill(HX - 8, HY - 1, 8, HX - 8, HY, 8, PLANK);
+    fill(HX - 7, HY - 2, 5, HX + 7, HY + 2, 5, DIRT);   // earth floor, not grass
+    for x in [HX - 4, HX - 2, HX + 2, HX + 4] { set(x, HY, 5, STONE); set(x, HY, 6, TORCH); }
     // a small byre east of the house
     fill(FX + 10, FY - 2, 6, FX + 14, FY + 2, 7, DIRT); fill(FX + 11, FY - 1, 6, FX + 13, FY + 1, 7, 0);
     fill(FX + 10, FY - 2, 8, FX + 14, FY + 2, 8, GRASS); fill(FX + 12, FY - 2, 6, FX + 12, FY - 2, 7, 0);

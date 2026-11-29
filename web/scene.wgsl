@@ -40,8 +40,8 @@ fn height(b: vec2i) -> i32 {
   if (b.x < 0 || b.y < 0 || b.x >= N || b.y >= N) { return 0; }
   return i32(textureLoad(hm, b, 0).r & 31u);
 }
-// sprite-stacked avatars, ids 16..; P.w = kind (0 me, 1 Auðunn, 2 Kárr) + pose bits: 4 seated, 8 headless,
-// 16 lying on his back, 32 his head laid at his thigh
+// sprite-stacked avatars, ids 16..; P.w = kind (0 me, 1 Auðunn, 2 Kárr, 3 Þorfinnr's household) + pose bits: 4 seated, 8 headless,
+// 16 lying on his back, 32 his head laid at his thigh, 64 farmhand colours, 128 the cut-off head beside the neck
 fn player(t: vec3i, P: vec4f, F4: vec4f) -> u32 {
   let k = u32(P.w); let kind = k & 3u; let dr = kind == 2u;
   var dz = t.z - i32(floor(P.z * S + 0.01));
@@ -51,9 +51,11 @@ fn player(t: vec3i, P: vec4f, F4: vec4f) -> u32 {
   let f = F4.xy; var v = dot(d, f); let u = dot(d, vec2f(f.y, -f.x));
   if (lie) { let z0 = dz; dz = i32(floor(-v + 0.5)); v = f32(z0) - 1.5; }
   let iu = i32(floor(u + 0.5)); let iv = i32(floor(v + 0.5));
-  let skin = select(18u, 26u, dr); let hair = select(19u, 29u, dr); let legs = select(16u, 28u, dr);
-  let sh = select(select(17u, 22u, kind == 1u), 27u, dr);
+  let th = kind == 3u; let alt = (k & 64u) != 0u;   // 3: Þorfinnr's household (64: a farmhand, not the master)
+  let skin = select(18u, 26u, dr); let hair = select(select(19u, 29u, dr), select(24u, 19u, alt), th); let legs = select(16u, 28u, dr);
+  let sh = select(select(select(17u, 22u, kind == 1u), 27u, dr), select(23u, 25u, alt), th);
   if ((k & 32u) != 0u && iu >= 2 && iu <= 5 && dz >= 4 && dz <= 7 && iv >= -2 && iv <= 1) { return select(skin, hair, iv < 0 || iu == 5); }
+  if ((k & 128u) != 0u && iu >= -6 && iu <= -3 && dz >= 11 && dz <= 14 && iv >= -2 && iv <= 1) { return select(skin, hair, iv < 0 || iu == -6); }   // the cut-off head beside the neck
   if (dz < 0 || dz > 14) { return 0u; }
   let sw = i32(round(sin(F4.z) * 1.6 * F4.w));
   if (dz <= 4) {
@@ -352,13 +354,17 @@ fn matCol(id: u32, t: vec3i, face: i32) -> vec3f {
     case 20u: { c = c3(0x1a1a2au); }
     case 21u: { c = c3(0x2a2018u); }
     case 22u: { c = c3(0x7a6248u); }
-    case 26u: { c = c3(0x627d86u) * select(1., .8, r < .3); }
-    case 27u: { c = c3(0x40463au) * select(1., .7, r < .35); }
-    case 28u: { c = c3(0x2e2a26u); }
+    case 23u: { c = c3(0x7a2a22u) * select(1., .85, r < .3); }
+    case 24u: { c = c3(0x8e887cu); }
+    case 25u: { c = c3(0x857556u) * select(1., .88, r < .3); }
+    case 26u: { c = c3(0x93a6a8u) * select(1., .8, r < .3); }
+    case 27u: { c = c3(0x5c6352u) * select(1., .72, r < .35); }
+    case 28u: { c = c3(0x4a443cu); }
     case 29u: { c = c3(0xc8c8bcu); }
     case 30u: { c = c3(0xa08458u) * select(1., .75, ((t.z + t.x + t.y) & 1) == 0); }
     case 31u: { let f = h3(vec3i(t.x, t.y, t.z + i32(U[0].z * 12.))); c = select(select(c3(0xff9a2eu), c3(0xffd65cu), f > 0.5), c3(0xfff3c0u), f > 0.85); }
     case 32u: { c = select(c3(0x3a2a1au), c3(0x1a120cu), r < .4); }
+    case 33u: { c = select(c3(0xe4eaf4u), c3(0xa8b0bcu), r < .3); }   // blade steel
     default: { c = c3(0x2a2a2au); }
   }
   return c;
@@ -585,6 +591,7 @@ fn shade(fc: vec4f) -> vec4f {
     }
     if (!HQ) { col *= U[30].y * skyv(vec3i(floor(p + n * 0.03))); }
     if (!HQ && U[9].z > 0.) { col += base0 * torchL(p + n * 0.03, n, false) * 0.8; }
+    if (hb.id == 33u) { col = max(col, select(base0 * 0.4, lin(base0) * 0.3, HQ)); }   // blade steel catches any light: keep it readable
     if ((hb.id == 8u && !part && (ht.z & 7) >= 5) || hb.id == 31u) { col = select(base0, lin(base0) * select(4., 1.8, hb.id == 31u), HQ); }   // flame: emissive
     // targeted block: pixel-crisp dark outline on its edges + light face tint
     if (U[8].w > 0.5 && !part && hb.id < 16u) {
